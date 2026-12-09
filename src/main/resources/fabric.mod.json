@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mxx1_styles",
+  "version": "${version}",
+  "name": "Mxx1_ Styles",
+  "description": "Waehle einen Look aus einem Menue - Styles laden in Sekunden, ohne Resource-Pack-Gefummel. Rein clientseitig.",
+  "authors": ["Mxx1_"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.mxx1.styles.Mxx1StylesClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.9",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
