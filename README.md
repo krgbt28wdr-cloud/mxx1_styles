@@ -1,18 +1,17 @@
 # Mxx1_ Styles (Fabric, Minecraft 1.21.11, clientseitig)
 
-Taste **M** oeffnet das Styles-Menue. Ein Klick aktiviert einen Style (ein eingebautes
-Resource Pack) und laedt die Ressourcen neu. Pro Kategorie ist nur ein Style aktiv.
+Taste **M** oeffnet das Menue (dunkles Design, Farben aenderbar).
 
-## Jar bauen ohne eigene Entwicklungsumgebung
-1. Auf github.com ein neues Repository anlegen und den Inhalt dieses Ordners hochladen
-   (inkl. des versteckten Ordners .github).
-2. Tab "Actions" -> "Build Mod" -> der Build startet automatisch.
-3. Nach ein paar Minuten im Lauf unter "Artifacts" `mxx1_styles-jar` herunterladen,
-   entpacken, die .jar in den mods-Ordner legen.
+## Tabs
+- **Mix**: Pro Bereich (Schwerter, Mace, Feuer, Himmel, ...) ein anderes Pack waehlen.
+  Auf *Anwenden* klicken -> Mod baut daraus ein gemischtes Pack und laedt neu.
+  Animierte Texturen (.mcmeta) werden mitgenommen.
+- **Effekte**: Kill-Animation und Mace-Animation waehlen, Test-Buttons.
+- **Farben**: Menue-Farbe und Effekt-Farbe (RGB-Regler).
 
-## Lokal bauen
-JDK 21 + Gradle 9.2.1: `gradle build` -> Jar in build/libs/ (nicht die -sources.jar).
+## Eigene Packs
+Ordner `.minecraft/mxx1_styles/packs/` : Resource Packs als Ordner oder ZIP hineinlegen
+(oder im Menue auf "Ordner oeffnen"). Beim ersten Start werden zwei Beispiel-Packs angelegt.
 
-## Neuen Style hinzufuegen
-1. Eintrag in `StyleRegistry.java`
-2. Ordner `src/main/resources/resourcepacks/<id>/` mit `pack.mcmeta` und `assets/...`
+## Jar bauen
+Ueber GitHub Actions (siehe .github/workflows/build.yml) oder lokal mit Gradle 9.2.1: `gradle build`.
