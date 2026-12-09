@@ -3,9 +3,11 @@
 Taste **M** oeffnet das Menue (dunkles Design, Farben aenderbar).
 
 ## Tabs
+(Neu: abgerundetes, groesseres Menue; Beispiel-Symbole; Test der Effekte an dir selbst)
 - **Mix**: Pro Bereich (Schwerter, Mace, Feuer, Himmel, ...) ein anderes Pack waehlen.
   Auf *Anwenden* klicken -> Mod baut daraus ein gemischtes Pack und laedt neu.
   Animierte Texturen (.mcmeta) werden mitgenommen.
+- **Eigene**: Beliebigen Item-/Blocknamen eintippen (z. B. bedrock) und ein Pack dafuer waehlen.
 - **Effekte**: Kill-Animation und Mace-Animation waehlen, Test-Buttons.
 - **Farben**: Menue-Farbe und Effekt-Farbe (RGB-Regler).
 

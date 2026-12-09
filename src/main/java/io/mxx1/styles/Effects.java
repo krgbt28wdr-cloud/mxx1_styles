@@ -3,6 +3,7 @@ package io.mxx1.styles;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Items;
 import net.minecraft.particle.DustParticleEffect;
@@ -87,6 +88,24 @@ public final class Effects {
             double a = Math.PI * 2 * i / points;
             spawn(dust(scale), x + Math.cos(a) * radius, y + 0.1, z + Math.sin(a) * radius, 0, 0.02, 0);
         }
+    }
+
+    /** Schließt das Menü, zeigt dich von vorn (3rd Person), spielt den Effekt an dir ab und öffnet das Menü wieder. */
+    public static void testOnPlayer(boolean mace) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
+        Perspective old = mc.options.getPerspective();
+        mc.setScreen(null);
+        mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+        later(15, () -> {
+            if (mc.player == null) return;
+            if (mace) maceAt(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            else killAt(mc.player.getX(), mc.player.getY() + 1.0, mc.player.getZ());
+        });
+        later(80, () -> {
+            mc.options.setPerspective(old);
+            mc.setScreen(new MenuScreen(null));
+        });
     }
 
     public static void killAt(double x, double y, double z) {

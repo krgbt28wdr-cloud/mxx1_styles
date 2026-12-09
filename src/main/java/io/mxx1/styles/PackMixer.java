@@ -8,43 +8,82 @@ import net.minecraft.resource.ResourcePackProfile;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
  * Liest Resource Packs (Ordner oder ZIP) aus  .minecraft/mxx1_styles/packs/
  * und baut daraus ein gemischtes Pack  .minecraft/resourcepacks/Mxx1_Mix/ ,
- * in dem du pro Bereich (Schwerter, Feuer, Himmel, ...) ein anderes Pack wählen kannst.
+ * in dem du pro Bereich (Schwerter, Gapple, Obsidian, Dirt, ...) ein anderes Pack waehlen kannst.
+ * Dazu kommen eigene Einzel-Eintraege (beliebiger Item-/Block-Name).
  * Animierte Texturen (.mcmeta) werden mitkopiert.
  */
 public final class PackMixer {
     private PackMixer() {}
 
-    public record Part(String id, String label, Pattern pattern) {}
+    /** icon = Item-ID fuer das Beispiel-Symbol im Menue */
+    public record Part(String id, String label, String icon, Pattern pattern) {}
 
     private static final String E = "assets/minecraft/";
     private static final String ITEM = "(textures/item|models/item|items)/";
     private static final String EXT = "\\.(png|png\\.mcmeta|json)";
+    private static final String BOTH = "(textures/(item|block)|models/(item|block)|items|blockstates)/";
+    private static final String SUFFIX =
+        "(_(top|side|bottom|front|front_on|snow|overlay|side_overlay|on|off|0|1|2|3|pulling_[012]))?";
 
-    private static Part part(String id, String label, String regex) {
-        return new Part(id, label, Pattern.compile(regex));
+    private static Part raw(String id, String label, String icon, String regex) {
+        return new Part(id, label, icon, Pattern.compile(regex));
     }
 
-    /** Reihenfolge zählt: die erste passende Regel gewinnt, "other" fängt den Rest. */
+    /** Teil aus Item-/Block-Namen (genau, mit erlaubten Endungen wie _top, _side ...). */
+    private static Part names(String id, String label, String icon, String names) {
+        return raw(id, label, icon, E + BOTH + "(" + names + ")" + SUFFIX + EXT);
+    }
+
+    /** Reihenfolge zaehlt: die erste passende Regel gewinnt, "other" faengt den Rest. */
     public static final List<Part> PARTS = List.of(
-        part("swords", "Schwerter", E + ITEM + "[a-z]+_sword" + EXT),
-        part("tools", "Werkzeuge", E + ITEM + "[a-z]+_(pickaxe|axe|shovel|hoe)" + EXT),
-        part("mace", "Mace", E + ITEM + "mace[a-z_0-9]*" + EXT),
-        part("bows", "Bogen und Armbrust", E + ITEM + "(bow|crossbow)[a-z_0-9]*" + EXT),
-        part("armor", "Rüstung", E + "(" + ITEM + "[a-z]+_(helmet|chestplate|leggings|boots)" + EXT
+        // --- Waffen und Ausruestung ---
+        raw("swords", "Schwerter", "diamond_sword", E + ITEM + "[a-z]+_sword" + EXT),
+        raw("tools", "Werkzeuge", "diamond_pickaxe", E + ITEM + "[a-z]+_(pickaxe|axe|shovel|hoe)" + EXT),
+        raw("mace", "Mace", "mace", E + ITEM + "mace[a-z_0-9]*" + EXT),
+        raw("bows", "Bogen und Armbrust", "bow", E + ITEM + "(bow|crossbow)[a-z_0-9]*" + EXT),
+        raw("armor", "Rüstung", "diamond_chestplate", E + "(" + ITEM + "[a-z]+_(helmet|chestplate|leggings|boots)" + EXT
             + "|textures/entity/equipment/.*|textures/models/armor/.*|equipment/.*)"),
-        part("fire", "Feuer", E + "textures/block/(soul_)?fire_[01]\\.(png|png\\.mcmeta)"),
-        part("crystal", "Kristalle", E + "textures/entity/end_crystal/.*"),
-        part("sky", "Himmel", E + "textures/environment/.*"),
-        part("gui", "Inventar und Menüs", E + "textures/gui/.*"),
-        part("particles", "Partikel", E + "textures/particle/.*"),
-        part("sounds", "Sounds", E + "(sounds/.*|sounds\\.json)"),
-        part("other", "Sonstiges", ".*")
+        names("shield", "Schild", "shield", "shield"),
+        names("totem", "Totem", "totem_of_undying", "totem_of_undying"),
+        // --- PvP-Items ---
+        names("gapple", "Gapple", "golden_apple", "golden_apple|enchanted_golden_apple"),
+        names("pearl", "Enderperle", "ender_pearl", "ender_pearl|ender_eye"),
+        raw("crystal", "Kristalle", "end_crystal", E + "(textures/entity/end_crystal/.*|" + ITEM + "end_crystal" + EXT + ")"),
+        names("potions", "Tränke", "potion", "potion|splash_potion|lingering_potion|glass_bottle|experience_bottle"),
+        names("food", "Essen", "cooked_beef", "apple|bread|cooked_beef|cooked_porkchop|cooked_chicken|carrot|golden_carrot|baked_potato"),
+        names("gems", "Erze und Barren", "diamond", "diamond|emerald|netherite_ingot|netherite_scrap|iron_ingot|gold_ingot|copper_ingot|coal|redstone|lapis_lazuli|amethyst_shard|quartz"),
+        // --- Bloecke ---
+        names("obsidian", "Obsidian", "obsidian", "obsidian|crying_obsidian"),
+        names("dirt", "Dirt", "dirt", "dirt|coarse_dirt|rooted_dirt"),
+        names("grass", "Gras", "grass_block", "grass_block|short_grass|tall_grass_top|tall_grass_bottom|fern|podzol|mycelium"),
+        names("stone", "Stein", "stone", "stone|cobblestone|mossy_cobblestone|stone_bricks|smooth_stone|deepslate|cobbled_deepslate"),
+        names("sand", "Sand und Kies", "sand", "sand|red_sand|sandstone|red_sandstone|gravel"),
+        names("wood", "Holz", "oak_log", "oak_log|oak_planks|spruce_log|spruce_planks|birch_log|birch_planks|dark_oak_log|dark_oak_planks|jungle_log|jungle_planks|acacia_log|acacia_planks"),
+        names("leaves", "Laub", "oak_leaves", "oak_leaves|spruce_leaves|birch_leaves|jungle_leaves|acacia_leaves|dark_oak_leaves"),
+        names("glass", "Glas", "glass", "glass|glass_pane_top|white_stained_glass|tinted_glass"),
+        names("ores", "Erze", "diamond_ore", "diamond_ore|deepslate_diamond_ore|iron_ore|deepslate_iron_ore|gold_ore|deepslate_gold_ore|coal_ore|deepslate_coal_ore|emerald_ore|deepslate_emerald_ore|redstone_ore|deepslate_redstone_ore|lapis_ore|deepslate_lapis_ore|copper_ore|deepslate_copper_ore|nether_gold_ore|nether_quartz_ore|ancient_debris"),
+        names("valueblocks", "Wertblöcke", "diamond_block", "diamond_block|netherite_block|iron_block|gold_block|emerald_block|lapis_block|redstone_block|coal_block|copper_block|amethyst_block"),
+        names("nether", "Nether", "netherrack", "netherrack|nether_bricks|soul_sand|soul_soil|blackstone|glowstone|magma|nether_wart_block|crimson_nylium|warped_nylium"),
+        names("end", "End", "end_stone", "end_stone|end_stone_bricks|purpur_block|end_portal_frame"),
+        names("tnt", "TNT", "tnt", "tnt"),
+        names("bedrock", "Bedrock", "bedrock", "bedrock"),
+        names("workstations", "Werkbank und Öfen", "crafting_table", "crafting_table|furnace|blast_furnace|smoker|anvil"),
+        names("liquids", "Wasser und Lava", "water_bucket", "water_still|water_flow|water_overlay|lava_still|lava_flow"),
+        names("ice", "Eis und Schnee", "ice", "ice|packed_ice|blue_ice|snow|powder_snow"),
+        // --- Umgebung und Oberflaeche ---
+        raw("fire", "Feuer", "flint_and_steel", E + "textures/block/(soul_)?fire_[01]\\.(png|png\\.mcmeta)"),
+        raw("sky", "Himmel", "clock", E + "textures/environment/.*"),
+        raw("gui", "Inventar und Menüs", "chest", E + "textures/gui/.*"),
+        raw("particles", "Partikel", "blaze_powder", E + "textures/particle/.*"),
+        raw("sounds", "Sounds", "note_block", E + "(sounds/.*|sounds\\.json)"),
+        raw("other", "Sonstiges", "grass_block", ".*")
     );
 
     private static final String MIX_NAME = "Mxx1_Mix";
@@ -119,7 +158,7 @@ public final class PackMixer {
             root = fs.getPath("/");
         }
         if (!Files.isDirectory(root.resolve("assets"))) {
-            // ZIP enthält evtl. einen zusätzlichen Ordner
+            // ZIP enthaelt evtl. einen zusaetzlichen Ordner
             try (Stream<Path> s = Files.list(root)) {
                 Optional<Path> sub = s.filter(p -> Files.isDirectory(p.resolve("assets"))).findFirst();
                 if (sub.isPresent()) root = sub.get();
@@ -143,7 +182,8 @@ public final class PackMixer {
         }
     }
 
-    private static void copyPart(Part part, String name, Path out) throws IOException {
+    /** Kopiert alle Dateien eines Packs, deren Pfad (relativ, mit /) den Filter erfuellt. */
+    private static void copyFiles(String name, Path out, Predicate<String> filter) throws IOException {
         try (Src src = open(name)) {
             Path assets = src.root().resolve("assets");
             if (!Files.isDirectory(assets)) return;
@@ -153,7 +193,7 @@ public final class PackMixer {
             }
             for (Path f : files) {
                 String rel = src.root().relativize(f).toString().replace('\\', '/');
-                if (classify(rel) != part) continue;
+                if (!filter.test(rel)) continue;
                 Path target = out.resolve(rel);
                 Files.createDirectories(target.getParent());
                 Files.copy(f, target, StandardCopyOption.REPLACE_EXISTING);
@@ -161,8 +201,12 @@ public final class PackMixer {
         }
     }
 
-    /** Baut das gemischte Pack aus der Auswahl (Bereich -> Pack-Name). */
-    public static void build(Map<String, String> selection) throws IOException {
+    public static boolean validName(String n) {
+        return n != null && n.matches("[a-z0-9_]{1,64}");
+    }
+
+    /** Baut das gemischte Pack: erst die Bereiche, danach die eigenen Eintraege (die gewinnen). */
+    public static void build(Map<String, String> selection, Map<String, String> custom) throws IOException {
         Path out = outDir();
         deleteRecursive(out);
         Files.createDirectories(out);
@@ -171,11 +215,17 @@ public final class PackMixer {
         for (Part part : PARTS) {
             String src = selection.get(part.id());
             if (src == null || src.isEmpty()) continue;
-            copyPart(part, src, out);
+            copyFiles(src, out, rel -> classify(rel) == part);
+        }
+        for (Map.Entry<String, String> e : custom.entrySet()) {
+            String src = e.getValue();
+            if (src == null || src.isEmpty() || !validName(e.getKey())) continue;
+            Pattern p = Pattern.compile(E + BOTH + e.getKey() + SUFFIX + EXT);
+            copyFiles(src, out, rel -> p.matcher(rel).matches());
         }
     }
 
-    /** Schaltet das gemischte Pack ein/aus und lädt die Ressourcen neu. */
+    /** Schaltet das gemischte Pack ein/aus und laedt die Ressourcen neu. */
     public static void enable(boolean on) {
         MinecraftClient mc = MinecraftClient.getInstance();
         ResourcePackManager manager = mc.getResourcePackManager();
@@ -191,7 +241,7 @@ public final class PackMixer {
         boolean wasOn = manager.getEnabledIds().contains(id);
         List<String> ids = new ArrayList<>(manager.getEnabledIds());
         ids.remove(id);
-        if (on) ids.add(id); // am Ende = höchste Priorität
+        if (on) ids.add(id); // am Ende = hoechste Prioritaet
         manager.setEnabledProfiles(ids);
         mc.options.refreshResourcePacks(manager);
         if (wasOn && on) mc.reloadResources(); // gleiche Liste, aber neuer Inhalt

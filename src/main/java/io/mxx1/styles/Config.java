@@ -18,6 +18,8 @@ public final class Config {
     public int maceEffect = 0;
     /** Bereich (z. B. "swords") -> Name des Quell-Packs */
     public Map<String, String> selection = new LinkedHashMap<>();
+    /** Eigene Einzel-Einträge: Name (z. B. "diamond_block") -> Name des Quell-Packs */
+    public Map<String, String> custom = new LinkedHashMap<>();
 
     private static Config instance;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -41,6 +43,7 @@ public final class Config {
         }
         if (instance == null) instance = new Config();
         if (instance.selection == null) instance.selection = new LinkedHashMap<>();
+        if (instance.custom == null) instance.custom = new LinkedHashMap<>();
     }
 
     public static void save() {
