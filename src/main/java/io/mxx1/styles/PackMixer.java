@@ -86,6 +86,62 @@ public final class PackMixer {
         raw("other", "Sonstiges", "grass_block", ".*")
     );
 
+    /** Welche Textur eines Packs als Vorschau fuer einen Bereich gezeigt wird (unter assets/minecraft/). */
+    public static final Map<String, String> PREVIEW = Map.ofEntries(
+        Map.entry("swords", "textures/item/diamond_sword.png"),
+        Map.entry("tools", "textures/item/diamond_pickaxe.png"),
+        Map.entry("mace", "textures/item/mace.png"),
+        Map.entry("bows", "textures/item/bow.png"),
+        Map.entry("armor", "textures/item/diamond_chestplate.png"),
+        Map.entry("totem", "textures/item/totem_of_undying.png"),
+        Map.entry("gapple", "textures/item/golden_apple.png"),
+        Map.entry("pearl", "textures/item/ender_pearl.png"),
+        Map.entry("crystal", "textures/item/end_crystal.png"),
+        Map.entry("potions", "textures/item/potion.png"),
+        Map.entry("food", "textures/item/cooked_beef.png"),
+        Map.entry("gems", "textures/item/diamond.png"),
+        Map.entry("obsidian", "textures/block/obsidian.png"),
+        Map.entry("dirt", "textures/block/dirt.png"),
+        Map.entry("grass", "textures/block/grass_block_side.png"),
+        Map.entry("stone", "textures/block/stone.png"),
+        Map.entry("sand", "textures/block/sand.png"),
+        Map.entry("wood", "textures/block/oak_log.png"),
+        Map.entry("leaves", "textures/block/oak_leaves.png"),
+        Map.entry("glass", "textures/block/glass.png"),
+        Map.entry("ores", "textures/block/diamond_ore.png"),
+        Map.entry("valueblocks", "textures/block/diamond_block.png"),
+        Map.entry("nether", "textures/block/netherrack.png"),
+        Map.entry("end", "textures/block/end_stone.png"),
+        Map.entry("tnt", "textures/block/tnt_side.png"),
+        Map.entry("bedrock", "textures/block/bedrock.png"),
+        Map.entry("workstations", "textures/block/crafting_table_front.png"),
+        Map.entry("liquids", "textures/block/lava_still.png"),
+        Map.entry("ice", "textures/block/ice.png"),
+        Map.entry("fire", "textures/block/fire_0.png"),
+        Map.entry("sky", "textures/environment/sun.png"),
+        Map.entry("particles", "textures/particle/flame.png")
+    );
+
+    /** Moegliche Texturpfade fuer einen eigenen Eintrag (Item oder Block). */
+    public static String[] customPreviewPaths(String name) {
+        return new String[] {
+            "textures/item/" + name + ".png",
+            "textures/block/" + name + ".png",
+            "textures/block/" + name + "_top.png",
+            "textures/block/" + name + "_front.png",
+            "textures/block/" + name + "_side.png"
+        };
+    }
+
+    /** Liest eine Datei (relativ zum Pack-Root, mit /) aus einem Pack; null wenn nicht vorhanden. */
+    public static byte[] read(String pack, String rel) {
+        try (Src src = open(pack)) {
+            Path f = src.root().resolve(rel);
+            if (Files.isRegularFile(f)) return Files.readAllBytes(f);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     private static final String MIX_NAME = "Mxx1_Mix";
 
     public static Path rootDir() {

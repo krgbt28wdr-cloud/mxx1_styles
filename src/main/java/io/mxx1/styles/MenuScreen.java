@@ -22,11 +22,12 @@ public class MenuScreen extends Screen {
     private static int page = 0;
     private static String customInput = "";
 
-    private record Icon(String id, int x, int y) {}
+    private record Icon(String id, int x, int y, int[] pixels) {}
 
     private final Screen parent;
     private final long openTime = System.currentTimeMillis();
     private final List<Icon> icons = new ArrayList<>();
+    private boolean initialized = false;
     private String status = "";
     private int px, py, ph;
     private final int pw = 440;
@@ -42,6 +43,10 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
+        if (!initialized) {
+            Previews.clear();
+            initialized = true;
+        }
         icons.clear();
         ph = Math.min(280, height - 10);
         px = (width - pw) / 2;
@@ -97,7 +102,9 @@ public class MenuScreen extends Screen {
                 String shown = cur.isEmpty() ? "—" : cur;
                 int x = px + 10 + c * (colW + 10);
                 int y = py + 54 + r * 22;
-                icons.add(new Icon(part.icon(), x, y + 2));
+                String pv = PackMixer.PREVIEW.get(part.id());
+                int[] pixels = (pv == null) ? null : Previews.get(cur, pv);
+                icons.add(new Icon(part.icon(), x, y + 2, pixels));
                 String text = textRenderer.trimToWidth(part.label() + ": " + shown, colW - 28);
                 addDrawableChild(ButtonWidget.builder(Text.literal(text), b -> {
                     cycle(cfg.selection, part.id(), cur, sources);
@@ -194,7 +201,7 @@ public class MenuScreen extends Screen {
             String key = keys.get(i);
             String cur = cfg.custom.getOrDefault(key, "");
             int y = py + 84 + r * 22;
-            icons.add(new Icon(key, px + 10, y + 2));
+            icons.add(new Icon(key, px + 10, y + 2, Previews.get(cur, PackMixer.customPreviewPaths(key))));
             String shown = cur.isEmpty() ? "—" : cur;
             String text = textRenderer.trimToWidth(key + ": " + shown, pw - 80);
             addDrawableChild(ButtonWidget.builder(Text.literal(text), b -> {
@@ -269,6 +276,20 @@ public class MenuScreen extends Screen {
         ctx.fill(x1, y1 + r, x2, y2 - r, color);
     }
 
+    /** Zeichnet ein 16x16-Vorschaubild (Zeile fuer Zeile, gleiche Farben zusammengefasst). */
+    private static void drawPixels(DrawContext ctx, int x, int y, int[] px) {
+        for (int row = 0; row < 16; row++) {
+            int col = 0;
+            while (col < 16) {
+                int c = px[row * 16 + col];
+                int end = col + 1;
+                while (end < 16 && px[row * 16 + end] == c) end++;
+                if ((c >>> 24) != 0) ctx.fill(x + col, y + row, x + end, y + row + 1, c);
+                col = end;
+            }
+        }
+    }
+
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         float a = Math.min(1f, (System.currentTimeMillis() - openTime) / 250f);
@@ -285,6 +306,10 @@ public class MenuScreen extends Screen {
 
         // Beispiel-Symbole (zeigen die Textur, die gerade im Spiel geladen ist)
         for (Icon icon : icons) {
+            if (icon.pixels() != null) {
+                drawPixels(ctx, icon.x(), icon.y() - 2, icon.pixels());
+                continue;
+            }
             Identifier id = Identifier.tryParse("minecraft:" + icon.id());
             if (id == null) continue;
             Item item = Registries.ITEM.get(id);
@@ -304,6 +329,8 @@ public class MenuScreen extends Screen {
             case 0 -> {
                 ctx.drawCenteredTextWithShadow(textRenderer,
                     Text.literal("Seite " + (page + 1) + "/" + mixPages()), width / 2, py + ph - 49, hint);
+                ctx.drawTextWithShadow(textRenderer, Text.literal("Symbol = Pack-Textur"),
+                    px + 46, py + ph - 49, hint);
                 if (PackMixer.sources().isEmpty()) {
                     ctx.drawCenteredTextWithShadow(textRenderer,
                         Text.literal("Lege Packs (Ordner/ZIP) in 'mxx1_styles/packs'."), width / 2, py + 52, hint);
