@@ -18,6 +18,10 @@ public class ColorSlider extends SliderWidget {
         updateMessage();
     }
 
+    public double ratio() {
+        return value;
+    }
+
     @Override
     protected void updateMessage() {
         setMessage(Text.literal(label + ": " + (int) Math.round(value * 255)));

@@ -3,49 +3,58 @@ package io.mxx1.styles;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Laedt Texturen direkt aus einem Pack (Ordner/ZIP) und macht daraus ein 16x16-Vorschaubild
- * (ARGB-Pixel), das im Menue gezeichnet wird. Animierte Texturen: erstes Bild.
+ * Laedt Texturen aus einem Pack (Ordner/ZIP) oder die echten Minecraft-Standardtexturen
+ * (pack = PackMixer.BASIC) und macht daraus ein Pixelbild (bis 32x32, ARGB).
+ * Animierte Texturen: erstes Bild.
  */
 public final class Previews {
     private Previews() {}
 
-    private static final int[] NONE = new int[0];
-    private static final Map<String, int[]> CACHE = new HashMap<>();
+    /** n x n Pixel (Zeile fuer Zeile); hash = Pruefsumme der Originaldatei; path = gefundener Pfad. */
+    public record Img(int n, int[] px, int hash, String path) {}
 
-    /** Liefert 256 ARGB-Pixel oder null, wenn das Pack diese Textur nicht enthaelt. */
-    public static int[] get(String pack, String... paths) {
+    private static final Img NONE = new Img(0, new int[0], 0, "");
+    private static final Map<String, Img> CACHE = new HashMap<>();
+
+    /** Erste vorhandene Textur aus den Pfaden, sonst null. */
+    public static Img get(String pack, String... paths) {
         if (pack == null || pack.isEmpty() || paths == null) return null;
         for (String path : paths) {
             if (path == null) continue;
-            int[] px = load(pack, path);
-            if (px != NONE) return px;
+            Img img = load(pack, path);
+            if (img != NONE) return img;
         }
         return null;
     }
 
-    private static int[] load(String pack, String path) {
+    private static Img load(String pack, String path) {
         String key = pack + "|" + path;
-        int[] cached = CACHE.get(key);
+        Img cached = CACHE.get(key);
         if (cached != null) return cached;
-        int[] result = NONE;
+        Img result = NONE;
         try {
-            byte[] data = PackMixer.read(pack, "assets/minecraft/" + path);
+            String rel = "assets/minecraft/" + path;
+            byte[] data;
+            if (PackMixer.BASIC.equals(pack)) data = PackMixer.readVanilla(rel);
+            else data = PackMixer.has(pack, rel) ? PackMixer.read(pack, rel) : null;
             if (data != null) {
                 BufferedImage img = ImageIO.read(new ByteArrayInputStream(data));
                 if (img != null) {
                     int w = img.getWidth();
                     int h = Math.min(img.getHeight(), w); // Streifen: nur erstes Bild
-                    int[] out = new int[256];
-                    for (int y = 0; y < 16; y++) {
-                        for (int x = 0; x < 16; x++) {
-                            out[y * 16 + x] = img.getRGB(x * w / 16, y * h / 16);
+                    int n = Math.max(1, Math.min(w, 32));
+                    int[] out = new int[n * n];
+                    for (int y = 0; y < n; y++) {
+                        for (int x = 0; x < n; x++) {
+                            out[y * n + x] = img.getRGB(x * w / n, y * h / n);
                         }
                     }
-                    result = out;
+                    result = new Img(n, out, Arrays.hashCode(data), path);
                 }
             }
         } catch (Exception ignored) {
@@ -55,8 +64,8 @@ public final class Previews {
         return result;
     }
 
-    /** Muss aufgerufen werden, wenn sich Dateien in den Packs aendern koennten (Menue wird geoeffnet). */
     public static void clear() {
         CACHE.clear();
+        PackMixer.clearCache();
     }
 }

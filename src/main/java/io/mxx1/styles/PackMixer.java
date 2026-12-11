@@ -22,8 +22,12 @@ import java.util.stream.Stream;
 public final class PackMixer {
     private PackMixer() {}
 
-    /** icon = Item-ID fuer das Beispiel-Symbol im Menue */
-    public record Part(String id, String label, String icon, Pattern pattern) {}
+    /**
+     * icon = Item-ID als Ersatz-Symbol, preview = Eintrag fuer das Vorschaubild,
+     * items = alle Eintraege, die in der Detailansicht gezeigt werden
+     * (Name wie "diamond_sword" oder "path:textures/...png").
+     */
+    public record Part(String id, String label, String icon, String preview, List<String> items, Pattern pattern) {}
 
     private static final String E = "assets/minecraft/";
     private static final String ITEM = "(textures/item|models/item|items)/";
@@ -32,32 +36,57 @@ public final class PackMixer {
     private static final String SUFFIX =
         "(_(top|side|bottom|front|front_on|snow|overlay|side_overlay|on|off|0|1|2|3|pulling_[012]))?";
 
-    private static Part raw(String id, String label, String icon, String regex) {
-        return new Part(id, label, icon, Pattern.compile(regex));
+    private static final List<String> MATS = List.of("wooden", "stone", "iron", "golden", "diamond", "netherite");
+    private static final List<String> ARMOR_MATS = List.of("leather", "chainmail", "iron", "golden", "diamond", "netherite");
+
+    private static List<String> combine(List<String> a, List<String> b) {
+        List<String> out = new ArrayList<>();
+        for (String x : a) for (String y : b) out.add(x + "_" + y);
+        return out;
+    }
+
+    private static List<String> armorItems() {
+        List<String> l = combine(ARMOR_MATS, List.of("helmet", "chestplate", "leggings", "boots"));
+        l.add("turtle_helmet");
+        return l;
+    }
+
+    private static Part raw(String id, String label, String icon, String preview, List<String> items, String regex) {
+        return new Part(id, label, icon, preview, items, Pattern.compile(regex));
     }
 
     /** Teil aus Item-/Block-Namen (genau, mit erlaubten Endungen wie _top, _side ...). */
     private static Part names(String id, String label, String icon, String names) {
-        return raw(id, label, icon, E + BOTH + "(" + names + ")" + SUFFIX + EXT);
+        List<String> items = List.of(names.split("\\|"));
+        return new Part(id, label, icon, items.get(0), items,
+            Pattern.compile(E + BOTH + "(" + names + ")" + SUFFIX + EXT));
     }
 
     /** Reihenfolge zaehlt: die erste passende Regel gewinnt, "other" faengt den Rest. */
     public static final List<Part> PARTS = List.of(
         // --- Waffen und Ausruestung ---
-        raw("swords", "Schwerter", "diamond_sword", E + ITEM + "[a-z]+_sword" + EXT),
-        raw("tools", "Werkzeuge", "diamond_pickaxe", E + ITEM + "[a-z]+_(pickaxe|axe|shovel|hoe)" + EXT),
-        raw("mace", "Mace", "mace", E + ITEM + "mace[a-z_0-9]*" + EXT),
-        raw("bows", "Bogen und Armbrust", "bow", E + ITEM + "(bow|crossbow)[a-z_0-9]*" + EXT),
-        raw("armor", "Rüstung", "diamond_chestplate", E + "(" + ITEM + "[a-z]+_(helmet|chestplate|leggings|boots)" + EXT
+        raw("swords", "Schwerter", "diamond_sword", "diamond_sword", combine(MATS, List.of("sword")),
+            E + ITEM + "[a-z]+_sword" + EXT),
+        raw("tools", "Werkzeuge", "diamond_pickaxe", "diamond_pickaxe",
+            combine(MATS, List.of("pickaxe", "axe", "shovel", "hoe")),
+            E + ITEM + "[a-z]+_(pickaxe|axe|shovel|hoe)" + EXT),
+        raw("mace", "Mace", "mace", "mace", List.of("mace"), E + ITEM + "mace[a-z_0-9]*" + EXT),
+        raw("bows", "Bogen und Armbrust", "bow", "bow",
+            List.of("bow", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2", "crossbow_standby",
+                "crossbow_pulling_0", "crossbow_pulling_1", "crossbow_pulling_2", "crossbow_arrow", "crossbow_firework"),
+            E + ITEM + "(bow|crossbow)[a-z_0-9]*" + EXT),
+        raw("armor", "Rüstung", "diamond_chestplate", "diamond_chestplate", armorItems(),
+            E + "(" + ITEM + "[a-z]+_(helmet|chestplate|leggings|boots)" + EXT
             + "|textures/entity/equipment/.*|textures/models/armor/.*|equipment/.*)"),
         names("shield", "Schild", "shield", "shield"),
         names("totem", "Totem", "totem_of_undying", "totem_of_undying"),
         // --- PvP-Items ---
         names("gapple", "Gapple", "golden_apple", "golden_apple|enchanted_golden_apple"),
         names("pearl", "Enderperle", "ender_pearl", "ender_pearl|ender_eye"),
-        raw("crystal", "Kristalle", "end_crystal", E + "(textures/entity/end_crystal/.*|" + ITEM + "end_crystal" + EXT + ")"),
+        raw("crystal", "Kristalle", "end_crystal", "end_crystal", List.of("end_crystal"),
+            E + "(textures/entity/end_crystal/.*|" + ITEM + "end_crystal" + EXT + ")"),
         names("potions", "Tränke", "potion", "potion|splash_potion|lingering_potion|glass_bottle|experience_bottle"),
-        names("food", "Essen", "cooked_beef", "apple|bread|cooked_beef|cooked_porkchop|cooked_chicken|carrot|golden_carrot|baked_potato"),
+        names("food", "Essen", "cooked_beef", "cooked_beef|apple|bread|cooked_porkchop|cooked_chicken|carrot|golden_carrot|baked_potato"),
         names("gems", "Erze und Barren", "diamond", "diamond|emerald|netherite_ingot|netherite_scrap|iron_ingot|gold_ingot|copper_ingot|coal|redstone|lapis_lazuli|amethyst_shard|quartz"),
         // --- Bloecke ---
         names("obsidian", "Obsidian", "obsidian", "obsidian|crying_obsidian"),
@@ -75,61 +104,35 @@ public final class PackMixer {
         names("tnt", "TNT", "tnt", "tnt"),
         names("bedrock", "Bedrock", "bedrock", "bedrock"),
         names("workstations", "Werkbank und Öfen", "crafting_table", "crafting_table|furnace|blast_furnace|smoker|anvil"),
-        names("liquids", "Wasser und Lava", "water_bucket", "water_still|water_flow|water_overlay|lava_still|lava_flow"),
+        names("liquids", "Wasser und Lava", "water_bucket", "lava_still|lava_flow|water_still|water_flow|water_overlay"),
         names("ice", "Eis und Schnee", "ice", "ice|packed_ice|blue_ice|snow|powder_snow"),
         // --- Umgebung und Oberflaeche ---
-        raw("fire", "Feuer", "flint_and_steel", E + "textures/block/(soul_)?fire_[01]\\.(png|png\\.mcmeta)"),
-        raw("sky", "Himmel", "clock", E + "textures/environment/.*"),
-        raw("gui", "Inventar und Menüs", "chest", E + "textures/gui/.*"),
-        raw("particles", "Partikel", "blaze_powder", E + "textures/particle/.*"),
-        raw("sounds", "Sounds", "note_block", E + "(sounds/.*|sounds\\.json)"),
-        raw("other", "Sonstiges", "grass_block", ".*")
+        raw("fire", "Feuer", "flint_and_steel", "path:textures/block/fire_0.png",
+            List.of("path:textures/block/fire_0.png", "path:textures/block/fire_1.png",
+                "path:textures/block/soul_fire_0.png", "path:textures/block/soul_fire_1.png"),
+            E + "textures/block/(soul_)?fire_[01]\\.(png|png\\.mcmeta)"),
+        raw("sky", "Himmel", "clock", "path:textures/environment/sun.png",
+            List.of("path:textures/environment/sun.png", "path:textures/environment/moon_phases.png"),
+            E + "textures/environment/.*"),
+        raw("gui", "Inventar und Menüs", "chest", null, List.of(), E + "textures/gui/.*"),
+        raw("particles", "Partikel", "blaze_powder", "path:textures/particle/flame.png",
+            List.of("path:textures/particle/flame.png", "path:textures/particle/heart.png",
+                "path:textures/particle/soul.png", "path:textures/particle/glint.png"),
+            E + "textures/particle/.*"),
+        raw("sounds", "Sounds", "note_block", null, List.of(), E + "(sounds/.*|sounds\\.json)"),
+        raw("other", "Sonstiges", "grass_block", null, List.of(), ".*")
     );
 
-    /** Welche Textur eines Packs als Vorschau fuer einen Bereich gezeigt wird (unter assets/minecraft/). */
-    public static final Map<String, String> PREVIEW = Map.ofEntries(
-        Map.entry("swords", "textures/item/diamond_sword.png"),
-        Map.entry("tools", "textures/item/diamond_pickaxe.png"),
-        Map.entry("mace", "textures/item/mace.png"),
-        Map.entry("bows", "textures/item/bow.png"),
-        Map.entry("armor", "textures/item/diamond_chestplate.png"),
-        Map.entry("totem", "textures/item/totem_of_undying.png"),
-        Map.entry("gapple", "textures/item/golden_apple.png"),
-        Map.entry("pearl", "textures/item/ender_pearl.png"),
-        Map.entry("crystal", "textures/item/end_crystal.png"),
-        Map.entry("potions", "textures/item/potion.png"),
-        Map.entry("food", "textures/item/cooked_beef.png"),
-        Map.entry("gems", "textures/item/diamond.png"),
-        Map.entry("obsidian", "textures/block/obsidian.png"),
-        Map.entry("dirt", "textures/block/dirt.png"),
-        Map.entry("grass", "textures/block/grass_block_side.png"),
-        Map.entry("stone", "textures/block/stone.png"),
-        Map.entry("sand", "textures/block/sand.png"),
-        Map.entry("wood", "textures/block/oak_log.png"),
-        Map.entry("leaves", "textures/block/oak_leaves.png"),
-        Map.entry("glass", "textures/block/glass.png"),
-        Map.entry("ores", "textures/block/diamond_ore.png"),
-        Map.entry("valueblocks", "textures/block/diamond_block.png"),
-        Map.entry("nether", "textures/block/netherrack.png"),
-        Map.entry("end", "textures/block/end_stone.png"),
-        Map.entry("tnt", "textures/block/tnt_side.png"),
-        Map.entry("bedrock", "textures/block/bedrock.png"),
-        Map.entry("workstations", "textures/block/crafting_table_front.png"),
-        Map.entry("liquids", "textures/block/lava_still.png"),
-        Map.entry("ice", "textures/block/ice.png"),
-        Map.entry("fire", "textures/block/fire_0.png"),
-        Map.entry("sky", "textures/environment/sun.png"),
-        Map.entry("particles", "textures/particle/flame.png")
-    );
-
-    /** Moegliche Texturpfade fuer einen eigenen Eintrag (Item oder Block). */
-    public static String[] customPreviewPaths(String name) {
+    /** Moegliche Texturpfade fuer einen Eintrag (Item oder Block oder direkter Pfad). */
+    public static String[] previewPaths(String entry) {
+        if (entry == null) return null;
+        if (entry.startsWith("path:")) return new String[] { entry.substring(5) };
         return new String[] {
-            "textures/item/" + name + ".png",
-            "textures/block/" + name + ".png",
-            "textures/block/" + name + "_top.png",
-            "textures/block/" + name + "_front.png",
-            "textures/block/" + name + "_side.png"
+            "textures/item/" + entry + ".png",
+            "textures/block/" + entry + ".png",
+            "textures/block/" + entry + "_top.png",
+            "textures/block/" + entry + "_front.png",
+            "textures/block/" + entry + "_side.png"
         };
     }
 
@@ -140,6 +143,59 @@ public final class PackMixer {
             if (Files.isRegularFile(f)) return Files.readAllBytes(f);
         } catch (Exception ignored) {}
         return null;
+    }
+
+    /** Marker: "Basic" = Standard-Textur von Minecraft (kein Pack). */
+    public static final String BASIC = "@basic";
+
+    private static final Map<String, Set<String>> INDEX = new HashMap<>();
+
+    public static void clearCache() {
+        INDEX.clear();
+    }
+
+    /** Alle Dateipfade unter assets/ eines Packs (einmal gelesen, dann gemerkt). */
+    private static Set<String> index(String pack) {
+        Set<String> set = INDEX.get(pack);
+        if (set != null) return set;
+        set = new HashSet<>();
+        try (Src src = open(pack)) {
+            Path assets = src.root().resolve("assets");
+            if (Files.isDirectory(assets)) {
+                try (Stream<Path> w = Files.walk(assets)) {
+                    for (Path f : (Iterable<Path>) w.filter(Files::isRegularFile)::iterator) {
+                        set.add(src.root().relativize(f).toString().replace('\\', '/'));
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        INDEX.put(pack, set);
+        return set;
+    }
+
+    /** Hat das Pack diese Datei? (rel z. B. "assets/minecraft/textures/item/diamond_sword.png") */
+    public static boolean has(String pack, String rel) {
+        return index(pack).contains(rel);
+    }
+
+    /** Liest die echte Minecraft-Standarddatei (aus dem Spiel selbst); null wenn nicht gefunden. */
+    public static byte[] readVanilla(String rel) {
+        try (java.io.InputStream in = MinecraftClient.class.getResourceAsStream("/" + rel)) {
+            return in == null ? null : in.readAllBytes();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void deleteMatching(Path out, Pattern p) throws IOException {
+        List<Path> files;
+        try (Stream<Path> w = Files.walk(out)) {
+            files = w.filter(Files::isRegularFile).toList();
+        }
+        for (Path f : files) {
+            String rel = out.relativize(f).toString().replace('\\', '/');
+            if (p.matcher(rel).matches()) Files.deleteIfExists(f);
+        }
     }
 
     private static final String MIX_NAME = "Mxx1_Mix";
@@ -277,7 +333,11 @@ public final class PackMixer {
             String src = e.getValue();
             if (src == null || src.isEmpty() || !validName(e.getKey())) continue;
             Pattern p = Pattern.compile(E + BOTH + e.getKey() + SUFFIX + EXT);
-            copyFiles(src, out, rel -> p.matcher(rel).matches());
+            if (src.equals(BASIC)) {
+                deleteMatching(out, p); // Basic erzwingen: Pack-Dateien fuer dieses Item entfernen
+            } else {
+                copyFiles(src, out, rel -> p.matcher(rel).matches());
+            }
         }
     }
 
